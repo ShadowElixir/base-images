@@ -39,7 +39,7 @@ jobs:
           ONLY: ${{ inputs.only }}
         run: |
           JSON_DATA=$(
-            for entry in cosmic:fedora-cosmic:cosmic gnome:fedora-silverblue:gnome kde:fedora-kinoite:kde base:fedora-base:icewm; do
+            for entry in cosmic:fedora-cosmic:cosmic gnome:fedora-silverblue:gnome kde:fedora-kinoite:kde base:fedora-base:lxqt; do
               desktop="${entry%%:*}"
               remainder="${entry#*:}"
               image="${remainder%%:*}"

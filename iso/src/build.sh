@@ -8,7 +8,7 @@
 # Inputs (environment, set by the Containerfile ARGs):
 #   IMAGE_REF  registry reference of the payload, e.g. ghcr.io/blue-build/base-images/fedora-kinoite
 #   IMAGE_TAG  latest | gts
-#   DESKTOP    cosmic | kde | gnome | icewm
+#   DESKTOP    cosmic | kde | gnome | lxqt
 #   NVIDIA     true | false
 set -exo pipefail
 
@@ -87,25 +87,33 @@ fi
 
 # ----------------------------------------------------------- live session
 case "$DESKTOP" in
-icewm)
+lxqt)
     # fedora-base has no desktop. Build a minimal graphical live session
     # without replacing the payload image with a desktop-oriented image.
     dnf install -y \
-        icewm-minimal-session \
+        lxqt-x11-session \
+        lxqt-session \
+        lxqt-panel \
+        lxqt-runner \
+        lxqt-policykit \
+        lxqt-notificationd \
+        lxqt-config \
+        lxqt-themes \
+        openbox \
+        pcmanfm-qt \
+        qterminal \
+        xorg-x11-drv-libinput \
         lightdm \
         lightdm-gtk \
         livesys-scripts \
         xorg-x11-server-Xorg \
         xorg-x11-xinit
 
-    # livesys-scripts handles the generic live-user setup. IceWM has no
-    # desktop-specific live tweaks, so provide an empty session hook.
-    mkdir -p /usr/libexec/livesys/sessions.d
-    cat >/usr/libexec/livesys/sessions.d/livesys-icewm <<'SESSION'
-#!/usr/bin/bash
-SESSION
-    chmod 755 /usr/libexec/livesys/sessions.d/livesys-icewm
-    sed -i 's/^livesys_session=.*/livesys_session=icewm/' /etc/sysconfig/livesys
+    [ -e /usr/libexec/livesys/sessions.d/livesys-lxqt ] || {
+        echo "::error::livesys-scripts has no 'lxqt' session"
+        exit 1
+    }
+    sed -i 's/^livesys_session=.*/livesys_session=lxqt/' /etc/sysconfig/livesys
     systemctl enable livesys.service livesys-late.service
 
     mkdir -p /etc/lightdm/lightdm.conf.d
@@ -113,7 +121,7 @@ SESSION
 [Seat:*]
 autologin-user=liveuser
 autologin-user-timeout=0
-autologin-session=icewm
+autologin-session=lxqt
 greeter-session=lightdm-gtk-greeter
 LIGHTDM
 
@@ -143,6 +151,12 @@ esac
 
 # --------------------------------------------------------------- installer
 bash "$SCRIPT_DIR/titanoboa_hook_postrootfs.sh"
+
+# Installer shortcut on the live desktop (liveinst.desktop comes from the Anaconda install above)
+if [ "$DESKTOP" = "lxqt" ]; then
+    mkdir -p /etc/skel/Desktop
+    cp /usr/share/applications/liveinst.desktop /etc/skel/Desktop/ 2>/dev/null || :
+fi
 
 # ------------------------------------------------------------------ EFI
 # Titanoboa needs the grub EFI binaries and expects the EFI dir in /boot/efi
