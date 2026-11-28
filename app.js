@@ -34,23 +34,6 @@ function initializeUIEventListeners() {
             currentButton.classList.add("active");
             runtimeState[step] = value;
 
-            if (step === "de") {
-                document.querySelectorAll('[data-step="gpu"] button, [data-step="arch"] button, [data-step="channel"] button')
-                    .forEach(btn => btn.classList.remove("active"));
-                runtimeState.gpu = null;
-                runtimeState.arch = null;
-                runtimeState.channel = null;
-            } else if (step === "gpu") {
-                document.querySelectorAll('[data-step="arch"] button, [data-step="channel"] button')
-                    .forEach(btn => btn.classList.remove("active"));
-                runtimeState.arch = null;
-                runtimeState.channel = null;
-            } else if (step === "arch") {
-                document.querySelectorAll('[data-step="channel"] button')
-                    .forEach(btn => btn.classList.remove("active"));
-                runtimeState.channel = null;
-            }
-
             evaluatePipeline();
         });
     });
