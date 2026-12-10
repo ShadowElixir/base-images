@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BlueBuild</title>
+    <title>BlueBuild (Unofficial)</title>
     <link rel="icon" href="https://github.com/blue-build.png?size=64">
     <link rel="stylesheet" href="style.css">
 </head>
@@ -99,6 +99,8 @@
         <div id="final-download" class="conditional-step">
             <div class="download-box" style="padding: 1rem; background: transparent; border: none; text-align: center;">
                 <a href="#" class="dynamic-download-trigger download-btn">Download ISO</a>
+                <p id="split-note" class="conditional-step" style="text-align: center; color: #8b949e; font-size: 0.85rem; max-width: 520px; margin: 0.75rem auto;"></p>
+                <a id="fallback-download" href="#" class="conditional-step" style="display: block; text-align: center; color: #8b949e; font-size: 0.85rem;">Download not working? Try the GitHub mirror</a>
             </div>
             <p id="nvidia-note" class="subtitle" style="text-align:center; display:none;">Secure Boot with NVIDIA: the installer queues the BlueBuild signing key for enrollment. On the next reboot choose <b>Enroll MOK</b> and enter the password <code>bluebuild</code>.</p>
             <p id="base-note" class="subtitle" style="text-align:center; display:none;">Fedora Base is installed without a desktop environment. LXQt is used only in the live installer.</p>

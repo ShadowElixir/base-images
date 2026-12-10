@@ -332,3 +332,79 @@ jobs:
           name: ${{ steps.meta.outputs.full_iso_name }}-f${{ steps.clean_version.outputs.stable_one }}-${{ steps.meta.outputs.arch }}-${{ steps.meta.outputs.date }}-${{ steps.meta.outputs.sha_short }}.zip
           retention-days: 4
           compression-level: 0
+
+      - name: Upload ISO to SourceForge
+        shell: bash
+        env:
+          SF_SSH_KEY: ${{ secrets.SF_SSH_KEY }}
+          SF_USER: shadowelixir
+          SF_PROJECT: base-images
+          DIR: ${{ steps.final_path.outputs.iso_path }}
+          ISO: ${{ steps.iso_name.outputs.iso_file }}
+          DATE: ${{ steps.meta.outputs.date }}-${{ steps.meta.outputs.sha_short }}
+          FILENAME: ${{ matrix.filename }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          # Folder layout: <date>-<commit>/<desktop>/<gpu>/<latest|gts>/<arch>/<iso>
+          F="$FILENAME"
+          F="${F#bluebuild-}"
+          CHANNEL=latest; [[ "$F" == *-gts ]] && { CHANNEL=gts; F="${F%-gts}"; }
+          case "$F" in
+            *-nvidia-legacy) GPU=nvidia-legacy; F="${F%-nvidia-legacy}" ;;
+            *-nvidia)        GPU=nvidia;        F="${F%-nvidia}" ;;
+            *)               GPU=amd-intel ;;
+          esac
+          SUB="$DATE/$F/$GPU/$CHANNEL/$ARCH"
+
+          install -m 700 -d ~/.ssh
+          install -m 600 /dev/stdin ~/.ssh/sf_key <<< "$SF_SSH_KEY"
+          ssh-keyscan frs.sourceforge.net >> ~/.ssh/known_hosts
+
+          SSH_CMD="ssh -i ~/.ssh/sf_key -o WarnWeakCrypto=no"
+          REMOTE_BASE="/home/frs/project/$SF_PROJECT/$SUB"
+          REMOTE="$SF_USER,$SF_PROJECT@frs.sourceforge.net"
+
+          STAGE=$(mktemp -d)
+          mkdir -p "$STAGE/$SUB"
+          retry() {
+            local n
+            for n in 1 2 3 4 5; do
+              "$@" && return 0
+              echo "Attempt $n failed, retrying in 20s..." >&2
+              sleep 20
+            done
+            return 1
+          }
+
+          retry rsync -r -e "$SSH_CMD" "$STAGE/" "$REMOTE:/home/frs/project/$SF_PROJECT/"
+
+          # SourceForge blocks downloads over 10 GB
+          FILES=("$DIR/$ISO" "$DIR/$ISO-CHECKSUM")
+          if [ "$(stat -c%s "$DIR/$ISO")" -ge 10000000000 ]; then
+            command -v 7z >/dev/null || { sudo apt-get update && sudo apt-get install -y p7zip-full; }
+            mkdir -p "$DIR/parts"
+            7z a -v9g -mx0 -mmt=on "$DIR/parts/$ISO.7z" "$DIR/$ISO"
+            FILES=("$DIR/parts/$ISO".7z.* "$DIR/$ISO-CHECKSUM")
+          fi
+
+          retry rsync -av --partial --inplace -e "$SSH_CMD" \
+            "${FILES[@]}" \
+            "$REMOTE:$REMOTE_BASE/"
+
+      - name: Set SourceForge default download
+        continue-on-error: true
+        if: matrix.filename == 'bluebuild-cosmic' && matrix.arch == 'x86_64'
+        shell: bash
+        env:
+          SF_API_KEY: ${{ secrets.SF_API_KEY }}
+          SF_PROJECT: base-images
+          ISO: ${{ steps.iso_name.outputs.iso_file }}
+          DIR: ${{ steps.final_path.outputs.iso_path }}
+          FOLDER: ${{ steps.meta.outputs.date }}-${{ steps.meta.outputs.sha_short }}
+        run: |
+          [ -d "$DIR/parts" ] && ISO="$ISO.7z.001"
+          RESPONSE=$(curl -fsS -H "Accept: application/json" -X PUT \
+            -d "default=windows&default=mac&default=linux&default=bsd&default=solaris&default=others" \
+            -d "api_key=$SF_API_KEY" \
+            "https://sourceforge.net/projects/$SF_PROJECT/files/$FOLDER/cosmic/amd-intel/latest/x86_64/$ISO")
+          echo "$RESPONSE" | jq -e '.error | not' > /dev/null || { echo "SourceForge API error: $(echo "$RESPONSE" | jq -r .error)" >&2; exit 1; }

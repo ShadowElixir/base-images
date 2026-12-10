@@ -3,6 +3,9 @@ const ISO_CONFIG = {
         owner: "ShadowElixir",
         repo: "base-images",
         workflowFile: "build-iso.yml"
+    },
+    sourceforge: {
+        project: "base-images"
     }
 };
 
@@ -83,9 +86,16 @@ async function fetchLatestArtifacts() {
             );
             if (match) {
                 const [, prefix, fileArch] = match;
+                const meta = item.name.match(
+                    /-f\d+-(?:x86_64|arm64)-(\d{8})-([0-9a-f]+)\.zip$/
+                );
                 runtimeState.liveData.artifacts[`${prefix}-${fileArch}`] = {
                     name: item.name,
-                    id: item.id.toString()
+                    id: item.id.toString(),
+                    expired: item.expired === true,
+                    size: item.size_in_bytes || 0,
+                    date: meta ? `${meta[1]}-${meta[2]}` : null,
+                    isoName: item.name.replace(/\.zip$/, ".iso")
                 };
             }
         });
@@ -132,11 +142,22 @@ function evaluatePipeline() {
     const variantTarget = `bluebuild-${de}${gpu}${channel}-${arch}`;
     const { owner, repo } = ISO_CONFIG.github;
 
+    const fallbackBtn = document.getElementById("fallback-download");
+    const splitNote = document.getElementById("split-note");
+
     const disable = opacity => {
         if (downloadBtn) {
             downloadBtn.removeAttribute("href");
             downloadBtn.style.pointerEvents = "none";
             downloadBtn.style.opacity = opacity;
+        }
+        if (fallbackBtn) {
+            fallbackBtn.removeAttribute("href");
+            setVisible(fallbackBtn, false);
+        }
+        if (splitNote) {
+            splitNote.textContent = "";
+            setVisible(splitNote, false);
         }
     };
 
@@ -148,14 +169,55 @@ function evaluatePipeline() {
 
     const matched = runtimeState.liveData.artifacts[variantTarget];
 
-    if (matched) {
+    if (matched && matched.date) {
+        // Folder layout used by build-iso.yml on SourceForge:
+        // <date>-<commit>/<desktop>/<gpu>/<latest|gts>/<arch>/<iso>
+        const gpuDir = gpu === "" ? "amd-intel" : gpu.slice(1);
+        const channelDir = channel === "-gts" ? "gts" : "latest";
+        const folders = [de, gpuDir, channelDir, arch];
+
+        const sfPath = [matched.date, ...folders, matched.isoName]
+            .map(encodeURIComponent)
+            .join("/");
+        const folderPath = [matched.date, ...folders]
+            .map(encodeURIComponent)
+            .join("/");
+
+        // ISOs of 10 GB or more are uploaded to SourceForge as stored 7z volumes
+        // (<iso>.7z.001, .002, ...), so open the folder page listing all parts.
+        const SPLIT_MIN_BYTES = 10000000000;
+        const isSplit = matched.size >= SPLIT_MIN_BYTES;
+        const sfBase =
+            `https://sourceforge.net/projects/` +
+            `${ISO_CONFIG.sourceforge.project}/files/`;
+        const sfUrl = isSplit
+            ? `${sfBase}${folderPath}/`
+            : `${sfBase}${sfPath}/download`;
+
+        if (splitNote) {
+            splitNote.textContent = isSplit
+                ? "This ISO is split into multiple parts. Download all .7z.### parts into one folder, " +
+                  "then extract the .001 file to get the ISO."
+                : "";
+            setVisible(splitNote, isSplit);
+        }
+
+        const nightlyUrl =
+            `https://nightly.link/${owner}/${repo}` +
+            `/suites/${runtimeState.liveData.suiteId}` +
+            `/artifacts/${matched.id}`;
+
         if (downloadBtn) {
-            downloadBtn.href =
-                `https://nightly.link/${owner}/${repo}` +
-                `/suites/${runtimeState.liveData.suiteId}` +
-                `/artifacts/${matched.id}`;
+            downloadBtn.href = sfUrl;
             downloadBtn.style.pointerEvents = "auto";
             downloadBtn.style.opacity = "1";
+        }
+        if (fallbackBtn && !matched.expired) {
+            fallbackBtn.href = nightlyUrl;
+            setVisible(fallbackBtn, true);
+        } else if (fallbackBtn) {
+            fallbackBtn.removeAttribute("href");
+            setVisible(fallbackBtn, false);
         }
     } else {
         disable("0.15");
