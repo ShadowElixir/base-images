@@ -88,6 +88,9 @@ run0 --user=liveuser yad \\
     < /tmp/anaconda.log
 %end
 
+# Default hostname (the user can still change it in the installer)
+network --hostname=fedora
+
 ostreecontainer --url=${IMAGE_REF}:${IMAGE_TAG} --transport=containers-storage --no-signature-verification
 %include /usr/share/anaconda/post-scripts/install-configure-upgrade.ks
 %include /usr/share/anaconda/post-scripts/disable-fedora-flatpak.ks
