@@ -100,6 +100,10 @@ async function fetchLatestArtifacts() {
             }
         });
 
+        if (Object.keys(runtimeState.liveData.artifacts).length === 0) {
+            throw new Error("No BlueBuild artifacts in the latest run.");
+        }
+
         console.log("Available variants:", Object.keys(runtimeState.liveData.artifacts));
         evaluatePipeline();
     } catch (error) {
@@ -162,7 +166,16 @@ function evaluatePipeline() {
     };
 
     if (!runtimeState.liveData.suiteId || Object.keys(runtimeState.liveData.artifacts).length === 0) {
+        // Until the GitHub API answers (or if it fails, e.g. 403), file names are
+        // unknown, so link the SourceForge file list.
         disable("0.4");
+        if (downloadBtn) {
+            downloadBtn.href =
+                `https://sourceforge.net/projects/` +
+                `${ISO_CONFIG.sourceforge.project}/files/`;
+            downloadBtn.style.pointerEvents = "auto";
+            downloadBtn.style.opacity = "1";
+        }
         setVisible(finalDownload, true);
         return;
     }
