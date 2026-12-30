@@ -392,7 +392,7 @@ jobs:
             "$REMOTE:$REMOTE_BASE/"
 
       - name: Set SourceForge default download
-        if: matrix.filename == 'bluebuild-cosmic' && matrix.arch == 'x86_64'
+        if: matrix.filename == 'bluebuild-kde' && matrix.arch == 'x86_64'
         shell: bash
         env:
           SF_API_KEY: ${{ secrets.SF_API_KEY }}
@@ -405,7 +405,7 @@ jobs:
           RESPONSE=$(curl -fsS -H "Accept: application/json" -X PUT \
             -d "default=windows&default=mac&default=linux&default=bsd&default=solaris&default=others" \
             -d "api_key=$SF_API_KEY" \
-            "https://sourceforge.net/projects/$SF_PROJECT/files/$FOLDER/cosmic/amd-intel/latest/x86_64/$ISO")
+            "https://sourceforge.net/projects/$SF_PROJECT/files/$FOLDER/kde/amd-intel/latest/x86_64/$ISO")
           echo "$RESPONSE" | jq -e '.error | not' > /dev/null || { echo "SourceForge API error: $(echo "$RESPONSE" | jq -r .error)" >&2; exit 1; }
 
   cleanup-sourceforge:
